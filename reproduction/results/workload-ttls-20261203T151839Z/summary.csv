@@ -1,0 +1,4 @@
+workload,unique_domains,resolved,failed,avg_ttl_s,stddev_ttl_s,median_ttl_s,min_ttl_s,max_ttl_s,weighted_avg_ttl_s,weighted_stddev_ttl_s,weighted_median_ttl_s
+warm,1,1,0,150.0000,0.0000,150.0000,150,150,150.0000,0.0000,150.0000
+zipf,907,886,21,693.8634,5312.5253,55.0000,0,86400,792.5027,4952.7474,89.0000
+cold,10000,9727,273,1411.8434,38796.3354,60.0000,0,3599957,1411.8434,38794.3411,60.0000

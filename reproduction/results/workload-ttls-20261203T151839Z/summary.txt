@@ -1,0 +1,9 @@
+Source raw dir: /home/micrusa/Documents/uni/unibas/repet/reproduction/results/batch-size-plus-probability-c5-b10-trial1-20261122T161404Z-233772/raw
+Timestamp (UTC): 20261203T151839Z
+Note: effective_ttl_s = min TTL across answer section (CNAME + A records) from live recursive resolvers.
+
+Workload  Unique Resolved  Failed |   Avg (s)  StdDev (s)  Median (s) |  W-Avg (s)  W-Std (s)  W-Med (s)
+----------------------------------------------------------------------------------------------------------
+warm           1        1       0 |    150.00        0.00      150.00 |     150.00       0.00     150.00
+zipf         907      886      21 |    693.86     5312.53       55.00 |     792.50    4952.75      89.00
+cold       10000     9727     273 |   1411.84    38796.34       60.00 |    1411.84   38794.34      60.00
