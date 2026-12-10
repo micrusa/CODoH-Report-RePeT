@@ -1,0 +1,16 @@
+resource_group_id   = "REPLACE_WITH_RESOURCE_GROUP_ID"
+operator_cidr       = "203.0.113.10/32"
+ssh_public_key_file = "~/.ssh/id_rsa.pub"
+
+# Reuse an existing IBM VPC key where its fingerprint is already registered.
+# existing_ssh_key_ids = { client = "EXISTING_KEY_ID_IN_US_EAST" }
+
+# Lightweight demo profiles:
+#   - client/target: cx2-2x4 (smallest fixed x86 profile: 2 vCPU, 4 GiB RAM)
+#   - proxy:         cx3dc-2x5 (smallest SGX profile: 2 vCPU, 5 GiB RAM, 2 GB EPC)
+#                    (fallback if unavailable in zone: bx3dc-2x10)
+nodes = {
+  client = { zone = "us-east-1", profile = "cx2-2x4", image = "ibm-ubuntu-24-04-6-minimal-amd64-2" }
+  proxy  = { zone = "us-south-1", profile = "cx3dc-2x5", image = "ibm-ubuntu-24-04-6-minimal-amd64-2" }
+  target = { zone = "ca-tor-1", profile = "cx2-2x4", image = "ibm-ubuntu-24-04-6-minimal-amd64-2" }
+}

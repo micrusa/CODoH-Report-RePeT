@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CODoH Demo</title>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface-2: #141414;
+    --border: #262626;
+    --fg: #ededed;
+    --muted: #888888;
+    --hit: #22c55e;
+    --miss: #d97706;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 20px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .dash { display: flex; flex-direction: column; gap: 12px; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; font-weight: 600; font-size: 16px; }
+  .meta { color: var(--muted); font-size: 12px; font-weight: 400; }
+
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  input[type="text"], select, .btn {
+    background: var(--surface-2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  input[type="text"] { width: 185px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .btn { cursor: pointer; font-weight: 500; }
+  .btn:hover { border-color: #666; }
+  .btn:disabled { opacity: 0.45; cursor: wait; }
+  .btn-primary { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: #dcdcdc; border-color: #dcdcdc; }
+  .btn-ghost { background: transparent; color: var(--muted); }
+
+  .toast {
+    display: none;
+    border: 1px solid var(--err);
+    color: #fca5a5;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .toast.show { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 14px;
+  }
+  .hdr {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .top-row { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
+  .cmp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cmp-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+  }
+  .cmp-label { font-size: 11px; color: var(--muted); }
+  .cmp-val { font-size: 18px; font-weight: 600; margin-top: 2px; }
+  .cmp-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .c-hit { color: var(--hit); }
+  .c-miss { color: var(--miss); }
+  .c-err { color: var(--err); }
+
+  .enclave-stats { display: flex; flex-direction: column; gap: 8px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .slots { display: flex; gap: 4px; }
+  .slot {
+    height: 12px;
+    flex: 1;
+    border-radius: 2px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .slot.filled { background: #e5e5e5; border-color: #e5e5e5; }
+  .commit-flash { animation: flash 0.7s ease; }
+  @keyframes flash {
+    0% { border-color: var(--hit); }
+    100% { border-color: var(--border); }
+  }
+
+  .topo { display: grid; grid-template-columns: 1fr auto 1.3fr auto 1fr; align-items: center; gap: 8px; }
+  .node {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  .node.async-bg { opacity: 0.45; border-style: dashed; }
+  .node-title { display: flex; justify-content: space-between; font-weight: 600; gap: 6px; }
+  .node-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .node-detail {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: #cccccc;
+    min-height: 20px;
+  }
+  .arrow { color: var(--muted); text-align: center; min-width: 56px; }
+  .arrow.async-bg { opacity: 0.35; }
+
+  .main-grid { display: grid; grid-template-columns: 240px 1fr; gap: 12px; }
+  .feed-list { display: flex; flex-direction: column; gap: 5px; max-height: 390px; overflow-y: auto; }
+  .feed-item {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 7px 9px;
+    cursor: pointer;
+  }
+  .feed-item:hover { border-color: #555; }
+  .feed-item.selected { border-color: #fff; }
+  .feed-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .domain { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .tag {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .tag-hit { border-color: var(--hit); color: var(--hit); }
+  .tag-miss { border-color: var(--miss); color: var(--miss); }
+  .tag-error { border-color: var(--err); color: var(--err); }
+  .feed-meta { display: flex; justify-content: space-between; color: var(--muted); margin-top: 3px; }
+
+  .swimlane { margin-bottom: 10px; }
+  .lane-hdr { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .wf-list { display: flex; flex-direction: column; gap: 4px; }
+  .wf-row { display: grid; grid-template-columns: 190px 1fr 62px; align-items: center; gap: 8px; }
+  .wf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #d4d4d4; }
+  .wf-track { position: relative; height: 15px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+  .wf-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; min-width: 3px; background: #d4d4d4; }
+  .wf-bar.enclave { background: #ffffff; }
+  .wf-bar.off-path { opacity: 0.35; }
+  .answer-line { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--hit); z-index: 3; }
+  .wf-ms { text-align: right; color: var(--muted); }
+  .empty { color: var(--muted); font-size: 12px; padding: 12px 0; }
+
+  @media (max-width: 820px) {
+    .top-row, .topo, .main-grid, .cmp-grid { grid-template-columns: 1fr; }
+    .arrow { transform: rotate(90deg); min-width: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="dash">
+  <div class="topbar">
+    <div class="brand">
+      <span>CODoH</span>
+      <span class="meta mono" id="meta-line">—</span>
+    </div>
+    <div class="controls">
+      <input type="text" id="domain-input" value="unibas.ch" placeholder="domain" />
+      <select id="mode-select">
+        <option value="codoh">CODoH</option>
+        <option value="odoh">ODoH</option>
+      </select>
+      <button class="btn btn-primary" id="btn-query">Query</button>
+      <button class="btn" id="btn-workload">5×</button>
+      <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);cursor:pointer;">
+        <input type="checkbox" id="chk-follow" checked /> Follow
+      </label>
+      <button class="btn btn-ghost" id="btn-clear">Clear</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="top-row">
+    <div class="card">
+      <div class="hdr">
+        <span>Latency</span>
+        <span class="mono" id="speedup-label">—</span>
+      </div>
+      <div class="cmp-grid">
+        <div class="cmp-box">
+          <div class="cmp-label">ODoH</div>
+          <div class="cmp-val mono" id="cmp-odoh">—</div>
+          <div class="cmp-sub mono" id="cmp-odoh-sub">—</div>
+        </div>
+        <div class="cmp-box">
+          <div class="cmp-label">CODoH Miss</div>
+          <div class="cmp-val mono c-miss" id="cmp-miss">—</div>
+          <div class="cmp-sub mono" id="cmp-miss-sub">—</div>
+        </div>
+        <div class="cmp-box">
+          <div class="cmp-label">CODoH Hit</div>
+          <div class="cmp-val mono c-hit" id="cmp-hit">—</div>
+          <div class="cmp-sub mono" id="cmp-hit-sub">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="enclave-card">
+      <div class="hdr">
+        <span>Enclave</span>
+        <span class="mono" id="warmup-badge">—</span>
+      </div>
+      <div class="enclave-stats">
+        <div class="stat-row">
+          <span class="mono">Queue <span id="q-depth">0</span>/<span id="q-batch">B</span></span>
+          <span class="mono">Cache <b id="cache-size">0</b> · Commits <b id="total-commits">0</b></span>
+        </div>
+        <div class="slots" id="queue-slots"></div>
+        <div class="stat-row" style="color:var(--muted);">
+          <span class="mono" id="enclave-params">—</span>
+          <span class="mono">Committed <span id="entries-committed">0</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hdr">
+      <span>Path</span>
+      <span class="mono" id="path-summary">—</span>
+    </div>
+    <div class="topo">
+      <div class="node">
+        <div class="node-title"><span>Client</span><span class="mono meta" id="reg-client">—</span></div>
+        <div class="node-sub mono" id="prof-client">—</div>
+        <div class="node-detail mono" id="detail-client">—</div>
+      </div>
+
+      <div class="arrow mono" id="arrow-cp">
+        <div>⇄</div>
+        <div id="lat-cp">—</div>
+      </div>
+
+      <div class="node">
+        <div class="node-title"><span id="proxy-title">Proxy (SGX)</span><span class="mono meta" id="reg-proxy">—</span></div>
+        <div class="node-sub mono" id="prof-proxy">—</div>
+        <div class="node-detail mono" id="detail-proxy">—</div>
+      </div>
+
+      <div class="arrow mono" id="arrow-pt">
+        <div>⇄</div>
+        <div id="lat-pt">—</div>
+      </div>
+
+      <div class="node" id="node-target">
+        <div class="node-title"><span>Target</span><span class="mono meta" id="reg-target">—</span></div>
+        <div class="node-sub mono" id="prof-target">—</div>
+        <div class="node-detail mono" id="detail-target">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="hdr">
+        <span>Queries</span>
+        <span class="mono" id="count-label">0</span>
+      </div>
+      <div class="feed-list" id="feed"></div>
+    </div>
+
+    <div class="card">
+      <div class="hdr">
+        <span id="wf-title">Trace</span>
+        <span class="mono" id="wf-total">—</span>
+      </div>
+      <div id="waterfall"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const traces = new Map();
+let order = [];
+let selectedId = null;
+let lastCommits = null;
+let appConfig = { sgxMode: true, batchSize: "4", commitProb: "1.0", coverCount: "3", warmupThreshold: "1", preset: "live" };
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  if (!msg) { t.classList.remove("show"); t.textContent = ""; return; }
+  t.textContent = msg;
+  t.classList.add("show");
+}
+
+function findSpan(tr, name) {
+  return (tr.spans || []).find(s => s.name === name);
+}
+
+function updateComparison() {
+  const latest = { odoh: null, miss: null, hit: null };
+  for (const id of order) {
+    const tr = traces.get(id);
+    if (!tr || !tr.clientMs) continue;
+    if (tr.outcome === "odoh" && !latest.odoh) latest.odoh = tr;
+    if (tr.outcome === "miss" && !latest.miss) latest.miss = tr;
+    if (tr.outcome === "hit" && !latest.hit) latest.hit = tr;
+  }
+  const setCmp = (key, tr) => {
+    document.getElementById(`cmp-${key}`).textContent = tr ? `${tr.clientMs.toFixed(1)} ms` : "—";
+    document.getElementById(`cmp-${key}-sub`).textContent = tr ? (tr.domain || "—") : "—";
+  };
+  setCmp("odoh", latest.odoh);
+  setCmp("miss", latest.miss);
+  setCmp("hit", latest.hit);
+
+  const ref = latest.odoh || latest.miss;
+  const sp = document.getElementById("speedup-label");
+  if (latest.hit && ref && latest.hit.clientMs > 0) {
+    sp.textContent = `${(ref.clientMs / latest.hit.clientMs).toFixed(2)}× faster`;
+  } else {
+    sp.textContent = "—";
+  }
+}
+
+function upsertTrace(tr) {
+  traces.set(tr.traceId, tr);
+  if (!order.includes(tr.traceId)) {
+    order.unshift(tr.traceId);
+    if (order.length > 50) traces.delete(order.pop());
+    if (document.getElementById("chk-follow").checked || !selectedId) selectedId = tr.traceId;
+  }
+  updateComparison();
+  render();
+}
+
+function render() {
+  document.getElementById("count-label").textContent = String(order.length);
+  const feed = document.getElementById("feed");
+  feed.replaceChildren();
+
+  if (order.length === 0) {
+    feed.appendChild(el("div", "empty", "No queries yet."));
+    document.getElementById("path-summary").textContent = "—";
+    document.getElementById("lat-cp").textContent = "—";
+    document.getElementById("lat-pt").textContent = "—";
+    document.getElementById("detail-client").textContent = "—";
+    document.getElementById("detail-proxy").textContent = "—";
+    document.getElementById("detail-target").textContent = "—";
+    document.getElementById("node-target").classList.remove("async-bg");
+    document.getElementById("arrow-pt").classList.remove("async-bg");
+    document.getElementById("wf-title").textContent = "Trace";
+    document.getElementById("wf-total").textContent = "—";
+    document.getElementById("waterfall").replaceChildren(el("div", "empty", "No trace selected."));
+    return;
+  }
+
+  for (const id of order) {
+    const tr = traces.get(id);
+    if (!tr) continue;
+    const item = el("div", "feed-item" + (id === selectedId ? " selected" : ""));
+    const top = el("div", "feed-top");
+    top.appendChild(el("span", "domain mono", tr.domain || "…"));
+    const tagCls =
+      tr.outcome === "hit" ? "tag-hit" :
+      tr.outcome === "miss" ? "tag-miss" :
+      tr.outcome === "error" ? "tag-error" : "";
+    top.appendChild(el("span", `tag ${tagCls}`, tr.outcome));
+
+    const meta = el("div", "feed-meta mono");
+    meta.appendChild(el("span", "", id.slice(0, 8)));
+    meta.appendChild(el("span", "", tr.clientMs ? `${tr.clientMs.toFixed(1)} ms` : "…"));
+
+    item.append(top, meta);
+    item.onclick = () => { selectedId = id; render(); };
+    feed.appendChild(item);
+  }
+
+  const tr = traces.get(selectedId);
+  if (!tr) return;
+
+  const isHit = tr.outcome === "hit";
+  const isODoH = tr.outcome === "odoh";
+  const isPending = tr.outcome === "pending";
+  const isErr = tr.outcome === "error";
+  const encSpan = findSpan(tr, "proxy.enclave_ipc");
+  const fwdSpan = findSpan(tr, "proxy.forward_target");
+  const unbSpan = findSpan(tr, "target.unbound_resolve");
+  const insSpan = findSpan(tr, "proxy.cache_insert");
+
+  document.getElementById("path-summary").textContent = isErr
+    ? `ERROR · ${tr.error || "failed"}`
+    : isPending
+    ? "PENDING"
+    : `${tr.outcome.toUpperCase()} · ${tr.clientMs.toFixed(1)} ms`;
+
+  document.getElementById("lat-cp").textContent = tr.clientMs ? `${tr.clientMs.toFixed(1)} ms` : "—";
+  document.getElementById("lat-pt").textContent = fwdSpan ? `${fwdSpan.durationMs.toFixed(1)} ms` : "—";
+
+  const ansText = tr.answer ? tr.answer : (isErr ? "error" : isPending ? "…" : "no A");
+  document.getElementById("detail-client").textContent = `${tr.domain || "…"} → ${ansText}`;
+
+  document.getElementById("detail-proxy").textContent = isODoH
+    ? "ODoH relay (:9080)"
+    : `enclave IPC ${encSpan ? encSpan.durationMs.toFixed(2) + " ms" : "—"}` +
+      (insSpan ? ` · insert ${insSpan.durationMs.toFixed(2)} ms` : "");
+
+  document.getElementById("detail-target").textContent = unbSpan
+    ? `unbound ${unbSpan.durationMs.toFixed(2)} ms` + (tr.coverDomains ? ` · +${tr.coverDomains}` : "")
+    : "—";
+
+  document.getElementById("node-target").classList.toggle("async-bg", isHit);
+  document.getElementById("arrow-pt").classList.toggle("async-bg", isHit);
+
+  const spans = tr.spans || [];
+  document.getElementById("wf-title").textContent = `Trace · ${tr.domain || tr.traceId.slice(0, 8)} (${tr.outcome.toUpperCase()})`;
+  document.getElementById("wf-total").textContent = tr.clientMs ? `${tr.clientMs.toFixed(1)} ms` : "—";
+
+  const wf = document.getElementById("waterfall");
+  wf.replaceChildren();
+  if (spans.length === 0) {
+    wf.appendChild(el("div", "empty", isErr ? (tr.error || "Failed.") : "Waiting for spans…"));
+    return;
+  }
+
+  const minNs = Math.min(...spans.map(s => s.startNs));
+  const maxNs = Math.max(...spans.map(s => s.endNs));
+  const totalNs = Math.max(maxNs - minNs, 1e6);
+  const clientSpan = findSpan(tr, "client.query");
+  const answerPct = clientSpan ? ((clientSpan.endNs - minNs) / totalNs) * 100 : null;
+
+  const lanes = [
+    { key: "codoh-client", title: "Client" },
+    { key: "codoh-proxy", title: appConfig.sgxMode ? "Proxy + SGX" : "Proxy + Sim" },
+    { key: "codoh-target", title: "Target" },
+  ];
+
+  for (const lane of lanes) {
+    const laneSpans = spans.filter(s => s.service === lane.key);
+    if (laneSpans.length === 0) continue;
+    const sec = el("div", "swimlane");
+    sec.appendChild(el("div", "lane-hdr", lane.title));
+    const list = el("div", "wf-list");
+    for (const sp of laneSpans) {
+      const left = Math.max(0, ((sp.startNs - minNs) / totalNs) * 100);
+      const width = Math.max(((sp.endNs - sp.startNs) / totalNs) * 100, 1.2);
+      const offPath = clientSpan && sp.name !== "client.query" && sp.endNs > clientSpan.endNs;
+
+      const row = el("div", "wf-row");
+      const nameEl = el("div", "wf-name mono", sp.name);
+      nameEl.title = `${sp.service}: ${sp.name}`;
+
+      const track = el("div", "wf-track");
+      if (answerPct !== null && answerPct >= 0 && answerPct <= 100) {
+        const marker = el("div", "answer-line");
+        marker.style.left = `${Math.min(answerPct, 99.2)}%`;
+        marker.title = "Client answered";
+        track.appendChild(marker);
+      }
+      const bar = el("div", "wf-bar" + (sp.name === "proxy.enclave_ipc" ? " enclave" : "") + (offPath ? " off-path" : ""));
+      bar.style.left = `${left}%`;
+      bar.style.width = `${width}%`;
+      track.appendChild(bar);
+
+      row.append(nameEl, track, el("div", "wf-ms mono", `${sp.durationMs.toFixed(2)} ms`));
+      list.appendChild(row);
+    }
+    sec.appendChild(list);
+    wf.appendChild(sec);
+  }
+}
+
+async function pollEnclaveStats() {
+  const badge = document.getElementById("warmup-badge");
+  try {
+    const r = await fetch("/api/enclave-stats");
+    if (!r.ok) {
+      badge.textContent = "Unreachable";
+      badge.className = "mono c-err";
+      return;
+    }
+    const s = await r.json();
+    const b = s.batch_size || parseInt(appConfig.batchSize, 10) || 4;
+    const q = s.queue_depth || 0;
+    document.getElementById("q-depth").textContent = String(q);
+    document.getElementById("q-batch").textContent = String(b);
+    document.getElementById("cache-size").textContent = String(s.cache_size ?? 0);
+    document.getElementById("total-commits").textContent = String(s.total_commits ?? 0);
+    document.getElementById("entries-committed").textContent = String(s.total_entries_committed ?? 0);
+    document.getElementById("enclave-params").textContent =
+      `B=${b} p=${s.commit_prob ?? appConfig.commitProb} k=${appConfig.coverCount} w=${s.warmup_threshold ?? appConfig.warmupThreshold}`;
+
+    if (s.defensive_mode) {
+      badge.textContent = `Warming up ${s.cache_size ?? 0}/${s.warmup_threshold ?? "?"}`;
+      badge.className = "mono c-miss";
+    } else {
+      badge.textContent = "Active";
+      badge.className = "mono c-hit";
+    }
+
+    const slots = document.getElementById("queue-slots");
+    slots.replaceChildren();
+    const count = Math.min(Math.max(b, 1), 20);
+    for (let i = 0; i < count; i++) {
+      slots.appendChild(el("div", "slot" + (i < q ? " filled" : "")));
+    }
+
+    if (lastCommits !== null && s.total_commits > lastCommits) {
+      const card = document.getElementById("enclave-card");
+      card.classList.remove("commit-flash");
+      void card.offsetWidth;
+      card.classList.add("commit-flash");
+    }
+    lastCommits = s.total_commits;
+  } catch (_) {
+    badge.textContent = "Unreachable";
+    badge.className = "mono c-err";
+  }
+}
+
+async function init() {
+  try {
+    const cfg = await (await fetch("/api/config")).json();
+    appConfig = cfg;
+    document.getElementById("meta-line").textContent =
+      `${cfg.sgxMode ? "SGX" : "Sim"} · ${cfg.preset || "live"}`;
+    document.getElementById("proxy-title").textContent = cfg.sgxMode ? "Proxy (SGX)" : "Proxy (Sim)";
+
+    if (cfg.hosts) {
+      if (cfg.hosts.client) {
+        document.getElementById("reg-client").textContent = cfg.hosts.client.zone;
+        document.getElementById("prof-client").textContent = cfg.hosts.client.profile;
+      }
+      if (cfg.hosts.proxy) {
+        document.getElementById("reg-proxy").textContent = cfg.hosts.proxy.zone;
+        document.getElementById("prof-proxy").textContent = cfg.hosts.proxy.profile;
+      }
+      if (cfg.hosts.target) {
+        document.getElementById("reg-target").textContent = cfg.hosts.target.zone;
+        document.getElementById("prof-target").textContent = cfg.hosts.target.profile;
+      }
+    }
+    const existing = await (await fetch("/api/traces")).json();
+    existing.reverse().forEach(upsertTrace);
+    if (existing.length === 0) render();
+  } catch (e) {
+    showToast(`Config error: ${e}`);
+  }
+
+  pollEnclaveStats();
+  setInterval(pollEnclaveStats, 750);
+
+  const es = new EventSource("/events");
+  es.addEventListener("trace", ev => upsertTrace(JSON.parse(ev.data)));
+}
+
+async function sendQuery() {
+  showToast("");
+  const btn = document.getElementById("btn-query");
+  const domain = document.getElementById("domain-input").value.trim();
+  const mode = document.getElementById("mode-select").value;
+  if (!domain) return;
+  btn.disabled = true;
+  try {
+    const resp = await fetch("/api/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domain, mode })
+    });
+    if (!resp.ok) {
+      showToast(`Query failed (${resp.status}): ${await resp.text()}`);
+      return;
+    }
+    const res = await resp.json();
+    if (res.error) showToast(`Query error: ${res.error}`);
+  } catch (e) {
+    showToast(`Network error: ${e}`);
+  } finally {
+    btn.disabled = false;
+    pollEnclaveStats();
+  }
+}
+
+async function sendWorkload() {
+  showToast("");
+  const btn = document.getElementById("btn-workload");
+  const domain = document.getElementById("domain-input").value.trim();
+  btn.disabled = true;
+  btn.textContent = "…";
+  try {
+    const resp = await fetch("/api/workload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domain, count: 5 })
+    });
+    if (!resp.ok) {
+      showToast(`Workload failed (${resp.status}): ${await resp.text()}`);
+      return;
+    }
+    const results = await resp.json();
+    const errs = results.filter(r => r.error);
+    if (errs.length) showToast(`${errs.length} failed: ${errs[0].error}`);
+  } catch (e) {
+    showToast(`Network error: ${e}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "5×";
+    pollEnclaveStats();
+  }
+}
+
+document.getElementById("btn-query").onclick = sendQuery;
+document.getElementById("btn-workload").onclick = sendWorkload;
+document.getElementById("btn-clear").onclick = async () => {
+  showToast("");
+  await fetch("/api/clear", { method: "POST" });
+  traces.clear();
+  order = [];
+  selectedId = null;
+  updateComparison();
+  render();
+};
+document.getElementById("domain-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") sendQuery();
+});
+
+init();
+</script>
+</body>
+</html>

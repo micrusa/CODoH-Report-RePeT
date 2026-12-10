@@ -2,4 +2,10 @@
 /terraform/*.tfvars
 /terraform/*.tfstate*
 /terraform/*.tfplan
+/demo/.env
+/demo/terraform/.terraform/
+/demo/terraform/*.tfvars
+/demo/terraform/*.tfstate*
+/demo/terraform/*.tfplan
+/demo/patches/__pycache__/
 /.reference/

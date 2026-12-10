@@ -1,7 +1,6 @@
 # CODoH Reproduction on IBM Cloud
 
-**Report:** [Reproduction Report (PDF)](../reproduction_report/report-template.pdf)  
-**Presentation:** [Project Presentation (PDF)](../presentations/CrucesSanchez-Miguel-CODoH-presentation-project.pdf)
+**Report:** [Reproduction Report (PDF)](./report.pdf)  
 
 Replicates the [CODoH artifact](https://github.com/etclab/codoh-artifact/tree/4fd30adbd237100399e8ea5a3ed6378196695346) on three IBM Cloud VMs (client in `us-east`, SGX proxy in `us-south`, target in `ca-tor`).
 
@@ -55,3 +54,45 @@ terraform -chdir=terraform destroy
 | Table 7, Figure 4 | — | PathORAM vs. linear scan (1M ops) | [`plot-pathoram-read-latency.py`](analysis/plot-pathoram-read-latency.py) | [`results/table6-1m-20261122T111409Z-84991/`](results/table6-1m-20261122T111409Z-84991/) |
 | Tables 8 & 10, Figure 5 | Slide 8 | Batch-size latency & cache hit rates (`p = 0.1`) | [`plot-batch-size.py`](analysis/plot-batch-size.py), [`plot-batch-size-cache-hits.py`](analysis/plot-batch-size-cache-hits.py) | [`results/batch-size-comparison-20261121T090954Z-28651/`](results/batch-size-comparison-20261121T090954Z-28651/) |
 | Tables 9 & 11, Figures 6–8 | Slides 9 & 10 | Batch-size latency & cache hit rates (`p = 1/B`) | [`plot-batch-size-cache-hits.py`](analysis/plot-batch-size-cache-hits.py), [`plot-warm-latency-budget.py`](analysis/plot-warm-latency-budget.py), [`plot-warm-cdf-budget.py`](analysis/plot-warm-cdf-budget.py) | [`results/batch-size-plus-probability-comparison-20261122T161404Z-233772/`](results/batch-size-plus-probability-comparison-20261122T161404Z-233772/) |
+
+# CODoH Demo
+
+[`demo/`](demo/) provides a live demo of Full CODoH (Config 5 with Intel SGX) alongside a real ODoH baseline, with distributed OpenTelemetry traces and a web dashboard.
+
+## Architecture
+
+- **Lighter 3-region IBM Cloud infrastructure** ([`demo/terraform/`](demo/terraform/)): reuses the shared VPC node module with smaller profiles — `cx2-2x4` (2 vCPU, 4 GiB) for **Client** (`us-east-1`) and **Target** (`ca-tor-1`), and `cx3dc-2x5` (2 vCPU, 5 GiB, 2 GB SGX EPC) for the **SGX Proxy** (`us-south-1`). Runs both CODoH (`8080`/`8443`) and the unpadded ODoH baseline (`9080`/`9443`) on the same VMs.
+- **OpenTelemetry tracing & live enclave stats** ([`demo/patches/apply-otel.py`](demo/patches/apply-otel.py)): patches the artifacts to propagate `traceparent` headers across Client → Proxy → Target (and the Target's async `/cache-insert` callback), exports spans via Go stdlib OTLP/HTTP JSON, and exposes enclave queue/commit/cache stats on `/demo/stats`. This deliberately breaks unlinkability for demo visualization.
+- **Collector & dashboard at the client** ([`demo/app/`](demo/app/)): a Go binary on the Client VM ingests OTLP traces on `:4318`, polls live enclave stats, streams traces via SSE to a single-page dashboard on `127.0.0.1:8090` (side-by-side ODoH/Miss/Hit latency cards, live batch queue slots, and a 3-swimlane waterfall with a "Client answered" marker), and triggers live `odoh-client` queries.
+- **Public HTTPS + Basic Auth**: Caddy on the Client VM serves the dashboard publicly on ports `80`/`443` with automatic Let's Encrypt HTTPS (`<client-ip-dashes>.sslip.io` or `DEMO_DOMAIN`) protected by HTTP Basic Auth configured from `demo/.env`.
+
+## Running the Demo
+
+```bash
+cd demo
+cp .env.example .env
+# Edit .env and set DEMO_PASSWORD (and optionally DEMO_USER / DEMO_DOMAIN / DEMO_PRESET)
+
+cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+# Set resource_group_id, operator_cidr (/32), and ssh_public_key_file
+
+terraform -chdir=terraform init
+terraform -chdir=terraform apply
+./setup/prepare.sh
+./setup/start.sh
+```
+
+`./setup/start.sh` defaults to `DEMO_PRESET=live` (`B=4, p=1.0, k=3, warmup=1`), runs end-to-end smoke checks (ODoH + CODoH queries, `/enclave-keys`, `/demo/stats`, and dashboard API), and prints the public `https://<client-ip-dashes>.sslip.io` URL. Because cache inserts and batch commits run asynchronously, watch the **Live Enclave & Batch Queue** panel (`4 / 4` queued → commit increment → `Cache Active`) between the miss, commit, and hit queries. To switch presets or reset the cache:
+
+```bash
+./setup/apply-params.sh --preset live
+./setup/apply-params.sh --preset paper          # B=10, p=0.1, k=3, warmup=100
+./setup/apply-params.sh --preset live --batch-size 8 --commit-prob 0.5
+```
+
+### Destroy
+
+```bash
+./setup/stop.sh
+terraform -chdir=terraform destroy
+```
