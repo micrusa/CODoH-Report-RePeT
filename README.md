@@ -16,4 +16,12 @@ In addition, the experiments were performed on three Microsoft Azure virtual mac
 
 Therefore, this report aims to (1) replicate Niroula et al (2026)'s experiments on IBM Cloud, using VM specifications as close as possible to the original experiments and (2) analyze the impact of Batch Size on end-to-end latency in a full CODoH configuration.
 
-[Documentation for reproducing the replication & batch size experiments](./reproduction/README.md)
+[Documentation for reproducing the replication & batch size experiments + demo docs](./reproduction/README.md)
+
+### Demo
+
+- **Lighter 3-region IBM Cloud infrastructure**: reuses the shared VPC node module with smaller profiles — `cx2-2x4` (2 vCPU, 4 GiB) for **Client** (`us-east-1`) and **Target** (`ca-tor-1`), and `cx3dc-2x5` (2 vCPU, 5 GiB, 2 GB SGX EPC) for the **SGX Proxy** (`us-south-1`). Runs both CODoH (`8080`/`8443`) and the unpadded ODoH baseline (`9080`/`9443`) on the same VMs.
+- **OpenTelemetry tracing & live enclave stats**: patches the artifacts to propagate `traceparent` headers across Client → Proxy → Target (and the Target's async `/cache-insert` callback), exports spans via Go stdlib OTLP/HTTP JSON, and exposes enclave queue/commit/cache stats on `/demo/stats`. This deliberately breaks unlinkability for demo visualization.
+- **Collector & dashboard at the client**: a Go binary on the Client VM ingests OTLP traces on `:4318`, polls live enclave stats, streams traces via SSE to a single-page dashboard on `127.0.0.1:8090` (side-by-side ODoH/Miss/Hit latency cards, live batch queue slots, and a 3-swimlane waterfall with a "Client answered" marker), and triggers live `odoh-client` queries.
+
+![CODoH Live Demo](demo_img/demo.png)
