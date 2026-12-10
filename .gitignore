@@ -1,1 +1,25 @@
 annotations
+
+# LaTeX build artifacts (root report and reproduction_report)
+/*.aux
+/*.bbl
+/*.blg
+/*.fdb_latexmk
+/*.fls
+/*.log
+/*.out
+/*.synctex.gz
+/*.toc
+/*.lof
+/*.lot
+/reproduction_report/*.aux
+/reproduction_report/*.bbl
+/reproduction_report/*.blg
+/reproduction_report/*.fdb_latexmk
+/reproduction_report/*.fls
+/reproduction_report/*.log
+/reproduction_report/*.out
+/reproduction_report/*.synctex.gz
+/reproduction_report/*.toc
+/reproduction_report/*.lof
+/reproduction_report/*.lot

@@ -45,48 +45,11 @@ Therefore, this report aims to (1) replicate \citet{niroula2026codoh}'s experime
 
 \section{Experimental Setup}
 
-The system was deployed across three IBM Cloud VMs in separate regions. The resources were provisioned on IBM Cloud using Terraform, instead of using provisioning scripts as in \citet{niroula2026codoh}'s experiments. Table~\ref{tab:vm-testbeds} compares their specifications with those of the original Azure testbed. All IBM Cloud VMs were provisioned with Ubuntu 24.04.1 LTS, using kernel version 6.8.0-1016-ibm. The experiments were run using Go v1.25.1 and EGo v1.8.1.
+The system was deployed across three IBM Cloud VMs in separate regions. The resources were provisioned on IBM Cloud using Terraform, instead of using provisioning scripts as in \citet{niroula2026codoh}'s experiments. Table~\ref{tab:vm-testbeds} (Appendix~\ref{app:setup}) compares their specifications with those of the original Azure testbed. All IBM Cloud VMs were provisioned with Ubuntu 24.04.1 LTS, using kernel version 6.8.0-1016-ibm. The experiments were run using Go v1.25.1 and EGo v1.8.1.
 
 The most relevant differences were the deployment regions and network bandwidth. Since DNS messages are small, network bandwidth is unlikely to alter latency results. However, the differences in regions, as well as the cloud provider, could significantly alter the latency between the client, proxy and target, potentially affecting the experiment results.
 
 In addition, RAM memory and SGX Enclave Page Cache (EPC) memory significantly differ in the proxies of the original and the replication testbeds (16GiB/112MiB vs 20GiB/8 GB), which could have an effect that has not been measured in the experiments.
-
-\begin{table}[H]
-	\centering
-	\small
-	\setlength{\tabcolsep}{3pt}
-	\begin{tabularx}{\linewidth}{@{}llll>{\raggedright\arraybackslash}Xrlll@{}}
-		\toprule
-		Role & Testbed & Region & VM size & Processor & vCPUs & RAM &
-		\shortstack[l]{SGX\\EPC} & \shortstack[l]{Network\\Bandwidth} \\
-		\midrule
-		Client & Original & \texttt{northcentralus} &
-		\texttt{D2alds\_v6} & AMD EPYC 9004 (Genoa) &
-		2 & 4\,GiB & --- & 12.5\,Gbps \\
-		Client & Replication & \texttt{us-east} &
-		\texttt{cx2-2x4} & Intel Xeon (Gen 2 profile) &
-		2 & 4\,GiB & --- & 3\,Gbps \\
-		\addlinespace
-		Proxy & Original & \texttt{eastus} &
-		\texttt{DC4s\_v2} & Intel Xeon E-2288G (Coffee Lake) &
-		4 & 16\,GiB & 112\,MiB & Not reported \\
-		Proxy & Replication & \texttt{us-south} &
-		\texttt{bx3dc-4x20} & Intel Xeon Platinum 8474C (Sapphire Rapids) &
-		4 & 20\,GiB & 8\,GB & 6\,Gbps \\
-		\addlinespace
-		Target & Original & \texttt{centralus} &
-		\texttt{D2s\_v3} & Intel Xeon (Not reported) &´
-		2 & 8\,GiB & --- & 1\,Gbps \\
-		Target & Replication & \texttt{ca-tor} &
-		\texttt{bx2-2x8} & Intel Xeon (Gen 2 profile) &
-		2 & 8\,GiB & --- & 3\,Gbps \\
-		\bottomrule
-	\end{tabularx}
-	\caption{VM specifications for the original Azure testbed and the IBM Cloud
-		replication. Azure bandwidth values are published VM limits. IBM Cloud
-		values are the network bandwidth allocations recorded in Terraform state.}
-	\label{tab:vm-testbeds}
-\end{table}
 
 
 \section{Replication on IBM Cloud}
@@ -95,31 +58,30 @@ In addition, RAM memory and SGX Enclave Page Cache (EPC) memory significantly di
 \subsection{End-to-end latency}
 \label{sec:e2elat}
  
-We replicated the end-to-end latency experiments in Table~3 of \citet{niroula2026codoh} on IBM Cloud. Table~\ref{tab:e2e-reproduction-table3} shows the p50, p95, and p99 latencies for all five configurations across the cold, Zipf, and warm workloads. Following the authors' analysis, the first 1,000 queries of each workload were excluded.
+We replicated the end-to-end latency experiments in Table~3 of \citet{niroula2026codoh} on IBM Cloud. Table~\ref{tab:e2e-reproduction-table3} (Appendix~\ref{app:replication-tables}) shows the p50, p95, and p99 latencies for all five configurations across the cold, Zipf, and warm workloads. Following the authors' analysis, the first 1,000 queries of each workload were excluded.
 
-\input{tables/end-to-end-latency}
-
-The replication shows a similar reduction in median latency for Zipf traffic, comparing ODoH vs Full CODoH, when compared to \citet{niroula2026codoh}'s results. Full CODoH reduced the median from 67.58~ms to 33.05~ms on IBM Cloud, compared with 48.59~ms to 22.34~ms in the original experiments. The improvement was smaller for the warm workload, where the median decreased from 64.54 to 34.02~ms on IBM Cloud, compared with 47.97 to 17.96~ms on Azure. For the cold workload, the median with full CODoH was approximately 10\% lower than with ODoH in both experiments, which may be caused by cover responses including queried domains and network variability.
+The replication shows a similar reduction in median latency for Zipf traffic, comparing ODoH vs Full CODoH, when compared to \citet{niroula2026codoh}'s results (Figure~\ref{fig:e2e-odoh-vs-codoh}). Full CODoH reduced the median from 67.58~ms to 33.05~ms on IBM Cloud, compared with 48.59~ms to 22.34~ms in the original experiments. The improvement was smaller for the warm workload, where the median decreased from 64.54 to 34.02~ms on IBM Cloud, compared with 47.97 to 17.96~ms on Azure. For the cold workload, the median with full CODoH was approximately 10\% lower than with ODoH in both experiments, which may be caused by cover responses including queried domains and network variability.
 
 The differences with \citet{niroula2026codoh}'s results may be explained by the difference in regions and networking between IBM Cloud and Azure.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/e2e-odoh-vs-codoh.pdf}
+    \caption{Median end-to-end latency for ODoH and full CODoH (C5) across Cold, Zipf, and Warm workloads, comparing the original Azure evaluation \citep{niroula2026codoh} with our IBM Cloud replication.}
+    \label{fig:e2e-odoh-vs-codoh}
+\end{figure}
 
 
 \subsection{Cryptographic operations}
 \label{sec:cryptoops}
 
-Table 4 from \citet{niroula2026codoh} was initially replicated using the provided artifacts on the proxy VM. For each operation, we report the median latency per operation across three trials of 10,000 operations in Table~\ref{tab:reproduction-table4}.
+Table 4 from \citet{niroula2026codoh} was initially replicated using the provided artifacts on the proxy VM. For each operation, we report the median latency per operation across three trials of 10,000 operations in Table~\ref{tab:reproduction-table4} (Appendix~\ref{app:replication-tables}).
 
-The results were similar to \citet{niroula2026codoh}'s for HPKE and Ed25519 operations, while AES-GCM seal and nonce generation results significantly differ from the published results. This discrepancy was mostly caused by a lower clock precision in our experiments. The enclave clock advanced in 1ms steps, corresponding to 0.10~${}\mu$s per operation at 10,000 operations. Therefore, in order to obtain more precise results, the experiment was repeated with 1,000,000 operations per trial, obtaining a more precise step of 0.001 ~${}\mu$s per operation. In addition, six trials were done instead of three, and the first one was discarded, improving the confidence.
+The results were similar to \citet{niroula2026codoh}'s for HPKE and Ed25519 operations, while AES-GCM seal and nonce generation results significantly differ from the published results. This discrepancy was mostly caused by a lower clock precision in our experiments. The enclave clock advanced in 1ms steps, corresponding to 0.10~${}\mu$s per operation at 10,000 operations. Therefore, in order to obtain more precise results, the experiment was repeated with 1,000,000 operations per trial, obtaining a more precise step of 0.001~${}\mu$s per operation. In addition, six trials were done instead of three, and the first one was discarded, improving the confidence.
 
-\input{tables/crypto-latency}
+In the longer run, reported in Table~\ref{tab:reproduction-table4-1m} (Appendix~\ref{app:replication-tables}), AES-GCM with precomputed nonces took approximately $0.147\,\mu\mathrm{s}$ in both SGX and non-SGX modes, while nonce generation took about 22\% less time in SGX (0.338~${}\mu$s vs 0.433~${}\mu$s outside SGX). A plausible explanation is that the enclave's EGo runtime serves randomness requests directly using the CPU's \texttt{RDRAND} instruction, while the native Go build uses Linux's \texttt{getrandom}. Both testbeds used the same versions of Ubuntu, EGo and Go. However, \citet{niroula2026codoh} did not report the kernel version. Our proxy ran Linux 6.8, while Go can use a faster implementation of \texttt{getrandom} on Linux 6.11 and later \citep{go124release,go1251getrandom}. If this implementation was available on \citet{niroula2026codoh}'s Azure proxy, it could explain the faster nonce generation (0.04~${}\mu$s vs 0.43~${}\mu$s) on the native build.
 
-In the longer run, reported in Table~\ref{tab:reproduction-table4-1m}, AES-GCM with precomputed nonces took approximately $0.147\,\mu\mathrm{s}$ in both SGX and non-SGX modes, while nonce generation took about 22\% less time in SGX (0.338~${}\mu$s vs 0.433~${}\mu$s outside SGX). A plausible explanation is that the enclave's EGo runtime serves randomness requests directly using the CPU's \texttt{RDRAND} instruction, while the native Go build uses Linux's \texttt{getrandom}. Both testbeds used the same versions of Ubuntu, EGo and Go. However, \citet{niroula2026codoh} did not report the kernel version. Our proxy ran Linux 6.8, while Go can use a faster implementation of \texttt{getrandom} on Linux 6.11 and later \citep{go124release,go1251getrandom}. If this implementation was available on \citet{niroula2026codoh}'s Azure proxy, it could explain the faster nonce generation (0.04~${}\mu$s vs 0.43~${}\mu$s) on the native build.
-
-\input{tables/crypto-latency-1m}
-
-To test this hypothesis directly on the same proxy hardware, we upgraded the proxy VM to the Ubuntu~24.04 HWE kernel (Linux~7.0.0-44-generic) and repeated the 1M operation benchmark (Table~\ref{tab:reproduction-table4-1m-kernel7}). With the newer kernel, non-SGX nonce generation dropped by $8.2\times$, from $0.433\,\mu\mathrm{s}$ to $0.0526\,\mu\mathrm{s}$ (Figure~\ref{fig:nonce-gen-kernel-comparison}), close to \citet{niroula2026codoh}'s reported $0.04\,\mu\mathrm{s}$. Meanwhile, SGX nonce generation remained unchanged at $0.337\,\mu\mathrm{s}$, shifting its SGX overhead from $0.781\times$ to $6.40\times$ and bringing AES-GCM seal from $0.924\times$ to $2.17\times$. Therefore, the discrepancies in the previous experiments is very likely to be caused by the experiments being ran on different linux kernel versions.
-
-\input{tables/crypto-latency-1m-kernel-7}
+To test this hypothesis directly on the same proxy hardware, we upgraded the proxy VM to the Ubuntu~24.04 HWE kernel (Linux~7.0.0-44-generic) and repeated the 1M operation benchmark (Table~\ref{tab:reproduction-table4-1m-kernel7}, Appendix~\ref{app:replication-tables}). With the newer kernel, non-SGX nonce generation dropped by $8.2\times$, from $0.433\,\mu\mathrm{s}$ to $0.0526\,\mu\mathrm{s}$ (Figure~\ref{fig:nonce-gen-kernel-comparison}), close to \citet{niroula2026codoh}'s reported $0.04\,\mu\mathrm{s}$. Meanwhile, SGX nonce generation remained unchanged at $0.337\,\mu\mathrm{s}$, shifting its SGX overhead from $0.781\times$ to $6.40\times$ and bringing AES-GCM seal from $0.924\times$ to $2.17\times$. Therefore, the discrepancy in the previous experiments is very likely caused by running them on different Linux kernel versions.
 
 \begin{figure}[H]
     \centering
@@ -130,11 +92,9 @@ To test this hypothesis directly on the same proxy hardware, we upgraded the pro
 
 \subsection{Cache read latency}
 
-We replicated the cache read latency experiments from Table~5 \citep{niroula2026codoh} 
+We replicated the cache read latency experiments from Table~5 of \citet{niroula2026codoh} (Table~\ref{tab:reproduction-table5}, Appendix~\ref{app:replication-tables}).
 
 In our replication, the SGX overhead ratio was 1.01--1.10 on IBM Cloud, significantly lower than the ratio of 2.1--3.5 in the original study. This could possibly be explained by the higher EPC memory in the replicated proxy (8GB vs 112MiB). However, we did not isolate that effect. Figure~\ref{fig:cache-read-latency} shows how median read latency varies with cache capacity, using ORAM natively and in the SGX enclave, illustrating the SGX overhead, which grows with capacity.
-
-\input{tables/cache-read-latency}
 
 \begin{figure}[H]
     \centering
@@ -145,9 +105,7 @@ In our replication, the SGX overhead ratio was 1.01--1.10 on IBM Cloud, signific
 
 \subsection{PathORAM Read Latency}
 
-Our initial attempt to replicate Table~6 from \citet{niroula2026codoh} using the original artifacts was unsuccessful due to the clock issue explored in Section~\ref{sec:cryptoops}: the enclave clock advances in 1ms steps, thus 100 iterations under 10~$\mu$s each can start and end in the same epoch millisecond, invalidating the results. Therefore, in order to achieve a theoretical 0.001~$\mu$s resolution per operation, we performed the experiments with 1,000,000 iterations. Table~\ref{tab:reproduction-table6} and Figure~\ref{fig:pathoram-read-latency} report the median and sample standard deviation of the per-read latencies across the five trials.
- 
-\input{tables/pathoram-read-latency}
+Our initial attempt to replicate Table~6 from \citet{niroula2026codoh} using the original artifacts was unsuccessful due to the clock issue explored in Section~\ref{sec:cryptoops}: the enclave clock advances in 1ms steps, thus 100 iterations under 10~$\mu$s each can start and end in the same epoch millisecond, invalidating the results. Therefore, in order to achieve a theoretical 0.001~$\mu$s resolution per operation, we performed the experiments with 1,000,000 iterations. Table~\ref{tab:reproduction-table6} (Appendix~\ref{app:replication-tables}) and Figure~\ref{fig:pathoram-read-latency} report the median and sample standard deviation of the per-read latencies across the five trials.
 
 \begin{figure}[H]
     \centering
@@ -163,11 +121,9 @@ Our initial attempt to replicate Table~6 from \citet{niroula2026codoh} using the
 
 We performed the experiments using the artifacts from Table~3 of \citet{niroula2026codoh}, running five trials per explored Batch Size $B$ and workload (Cold, Zipf, Warm), keeping all other parameters constant: a cache size of $N=1024$ entries, a batch commit probability of $p=0.1$ and a cover count of $k=3$.
 
-Table~\ref{tab:batch-size-median-latency} shows that the latency percentiles did not vary significantly across the tested batch sizes for all workloads. On the other side, the cache hit rate did show a clear difference across batch sizes (Figure~\ref{fig:batch-size-cache-hits}; exact values in Table~\ref{tab:batch-size-cache-hits}, Appendix~\ref{app:cache-hit-rates}), which rose from 57.78--59.82\% at $B=10$ and $B=20$ to 70.61--71.01\% at $B=50$ and $B=256$.
+Table~\ref{tab:batch-size-median-latency} (Appendix~\ref{app:batch-size-latency}) shows that the latency percentiles did not vary significantly across the tested batch sizes for all workloads. On the other side, the cache hit rate did show a clear difference across batch sizes (Figure~\ref{fig:batch-size-cache-hits}; exact values in Table~\ref{tab:batch-size-cache-hits}, Appendix~\ref{app:cache-hit-rates}), which rose from 57.78--59.82\% at $B=10$ and $B=20$ to 70.61--71.01\% at $B=50$ and $B=256$.
 
-In the released implementation from \citet{niroula2026codoh}, to compensate the sequential workload, the batching behavior was different from the protocol's: $B$ acts as a limit of inserted entries per batch, while $p$ determines the probability of a query triggering a cache insertion of up to $B$ responses. This may explain the higher cache hit rates in Figure~\ref{fig:batch-size-cache-hits}, although it did not translate in a significant reduction in the Zipf latency percentiles.
-
-\input{tables/batch-size-latency}
+In the released implementation from \citet{niroula2026codoh}, to compensate for the sequential workload, the batching behavior was different from the protocol's: $B$ acts as a limit of inserted entries per batch, while $p$ determines the probability of a query triggering a cache insertion of up to $B$ responses. This may explain the higher cache hit rates in Figure~\ref{fig:batch-size-cache-hits}, although it did not translate into a significant reduction in the Zipf latency percentiles.
 
 \begin{figure}[H]
     \centering
@@ -178,11 +134,9 @@ In the released implementation from \citet{niroula2026codoh}, to compensate the 
 
 \subsection{Batch Size at Constant Insertion Budget}
 
-With a fixed commit probability of $p=0.1$, the average number of insertions to the cache per query also increased with the batch size $B$ increases, by increasing the limit of responses inserted per each insertion. To control this effect, we repeated the experiments with $p=1/B$, attempting to simulate a real workload, where higher batch sizes result in less frequent cache insertions. We kept the same workloads, and the rest of parameters.
+With a fixed commit probability of $p=0.1$, the average number of insertions to the cache per query also increased as the batch size $B$ increased, by raising the limit of responses inserted per insertion. To control this effect, we repeated the experiments with $p=1/B$, attempting to simulate a real workload, where higher batch sizes result in less frequent cache insertions. We kept the same workloads and the remaining parameters.
 
-Table~\ref{tab:batch-size-plus-probability-latency} reports the resulting end-to-end latency percentiles, and Figure~\ref{fig:batch-size-plus-probability-cache-hits} shows the corresponding cache hit rates (exact values in Table~\ref{tab:batch-size-plus-probability-cache-hits}, Appendix~\ref{app:cache-hit-rates}). Under a constant insertion budget, the Zipf cache hit rate remained steady across batch sizes (56.22--57.64\%) rather than increasing at larger $B$. For the warm workload, the cache hit rate decreased from 96.39--96.81\% for $B \le 50$ to 94.57\% at $B=256$, pushing the warm p95 latency from 33.91--35.38~ms to 64.87~ms as the 95th percentile shifted from cache hits to cache misses.
-
-\input{tables/batch-size-plus-probability-latency}
+Table~\ref{tab:batch-size-plus-probability-latency} (Appendix~\ref{app:batch-size-latency}) reports the resulting end-to-end latency percentiles, and Figure~\ref{fig:batch-size-plus-probability-cache-hits} shows the corresponding cache hit rates (exact values in Table~\ref{tab:batch-size-plus-probability-cache-hits}, Appendix~\ref{app:cache-hit-rates}). Under a constant insertion budget, the Zipf cache hit rate remained steady across batch sizes (56.22--57.64\%) rather than increasing at larger $B$. For the warm workload, the cache hit rate decreased from 96.39--96.81\% for $B \le 50$ to 94.57\% at $B=256$, pushing the warm p95 latency from 33.91--35.38~ms to 64.87~ms as the 95th percentile shifted from cache hits to cache misses (Figure~\ref{fig:warm-latency-percentiles}; tail CDF in Figure~\ref{fig:warm-latency-cdf-zoomed}, Appendix~\ref{app:additional-figures}).
 
 \begin{figure}[H]
     \centering
@@ -191,10 +145,23 @@ Table~\ref{tab:batch-size-plus-probability-latency} reports the resulting end-to
     \label{fig:batch-size-plus-probability-cache-hits}
 \end{figure}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/warm-latency-percentiles.pdf}
+    \caption{Warm workload end-to-end latency percentiles (p50, p95, p99) for full CODoH (C5) by batch size with constant insertion budget ($p = 1/B$). Error bars show one sample standard deviation across five trials.}
+    \label{fig:warm-latency-percentiles}
+\end{figure}
+
 
 
 \section{Conclusion}
 \label{sec:conclusion}
+
+We can conclude that CODoH's latency benefit reproduces on our IBM Cloud testbed, with halved median latency in Full CODoH compared to baseline ODoH. In our microbenchmarks, we found a significant difference in clock precision in our experiments that required more iterations per trial for reliable sub-millisecond results. We also found a significant difference in nonce generation latency across Linux kernel versions, which shows that reporting the kernel version is essential for reproducibility. In addition, we found a significantly lower cache read SGX overhead, plausibly due to the much larger EPC in our testbed, though this was not isolated experimentally.
+
+In our batch size experiments, we found that a larger $B$ increased effective insertions, significantly lifting Zipf cache hit rates. However, when adjusting commit probability to have a constant insertion budget, Zipf cache hit rates remained flat, while warm hit rate dropped at $B = 256$, roughly doubling warm p95 latency. Therefore, we can conclude that moderate batch sizes ($B \le 50$) preserve low tail latency, while larger batch sizes can degrade it by lowering cache hit rate.
+
+Several limitations should be noted. Our replication used different cloud regions and a newer SGX proxy, with larger EPC memory (8~GB vs.\ 112~MiB), preventing exact latency matching and leaving the EPC effect unisolated. In addition, the released benchmark harness evaluates sequential single-client traffic with probabilistic batching rather than concurrent multi-client workloads. Future work could isolate EPC size effects and evaluate CODoH's batching trade-off under realistic concurrent multi-client traffic.
 
 \section{Use of generative digital tools}
 
@@ -220,7 +187,7 @@ A. Generation of charts with prompts of the type "Generate code that uses matplo
 
 \subsection{Programming Project}
 
-LLMs from OpenAI (ChatGPT) and Google (Gemini), in Codex and Antigravity harnesses, have been used in the development of this programming project for the following purposes:
+LLMs from OpenAI (ChatGPT), Google (Gemini) and Anthropic (Claude), in Codex and Antigravity harnesses, have been used in the development of this programming project for the following purposes:
 
 A. Understanding certain scripts and identifying relevant scripts in the repositories, with prompts such as \textit{"What does the following code snippet do? [...]"}, \textit{"In this repo: [...], what script [does ...]"}
 
@@ -232,16 +199,86 @@ D. Debugging, with prompts such as the following: \textit{"Is this missing from 
 
 E. Generation of tables, with prompts such as \textit{"Add my batch-size-comparison-20261121T090954Z-28651 results summary in a table similar to the e2e latency one to the reproduction report, with std dev: mean of median latencies $\pm$ StdDev of medians"}
 
+F. Generation and verification of code for the live demo.
+
+G. Detecting and fixing typos and writing style issues in the report.
+
 
 \bibliographystyle{apalike}
 
 \bibliography{references}
 
 \appendix
+\section{Experimental Setup Table}
+\label{app:setup}
+
+\begin{table}[H]
+	\centering
+	\small
+	\setlength{\tabcolsep}{3pt}
+	\begin{tabularx}{\linewidth}{@{}llll>{\raggedright\arraybackslash}Xrlll@{}}
+		\toprule
+		Role & Testbed & Region & VM size & Processor & vCPUs & RAM &
+		\shortstack[l]{SGX\\EPC} & \shortstack[l]{Network\\Bandwidth} \\
+		\midrule
+		Client & Original & \texttt{northcentralus} &
+		\texttt{D2alds\_v6} & AMD EPYC 9004 (Genoa) &
+		2 & 4\,GiB & --- & 12.5\,Gbps \\
+		Client & Replication & \texttt{us-east} &
+		\texttt{cx2-2x4} & Intel Xeon (Gen 2 profile) &
+		2 & 4\,GiB & --- & 3\,Gbps \\
+		\addlinespace
+		Proxy & Original & \texttt{eastus} &
+		\texttt{DC4s\_v2} & Intel Xeon E-2288G (Coffee Lake) &
+		4 & 16\,GiB & 112\,MiB & Not reported \\
+		Proxy & Replication & \texttt{us-south} &
+		\texttt{bx3dc-4x20} & Intel Xeon Platinum 8474C (Sapphire Rapids) &
+		4 & 20\,GiB & 8\,GB & 6\,Gbps \\
+		\addlinespace
+		Target & Original & \texttt{centralus} &
+		\texttt{D2s\_v3} & Intel Xeon (Not reported) &
+		2 & 8\,GiB & --- & 1\,Gbps \\
+		Target & Replication & \texttt{ca-tor} &
+		\texttt{bx2-2x8} & Intel Xeon (Gen 2 profile) &
+		2 & 8\,GiB & --- & 3\,Gbps \\
+		\bottomrule
+	\end{tabularx}
+	\caption{VM specifications for the original Azure testbed and the IBM Cloud
+		replication. Azure bandwidth values are published VM limits. IBM Cloud
+		values are the network bandwidth allocations recorded in Terraform state.}
+	\label{tab:vm-testbeds}
+\end{table}
+
+\section{Replication Tables}
+\label{app:replication-tables}
+
+\input{tables/end-to-end-latency}
+\input{tables/crypto-latency}
+\input{tables/crypto-latency-1m}
+\input{tables/crypto-latency-1m-kernel-7}
+\input{tables/cache-read-latency}
+\input{tables/pathoram-read-latency}
+
+\section{Batch Size Latency Tables}
+\label{app:batch-size-latency}
+
+\input{tables/batch-size-latency}
+\input{tables/batch-size-plus-probability-latency}
+
 \section{Cache Hit Rate Tables}
 \label{app:cache-hit-rates}
 
 \input{tables/batch-size-cache-hits}
 \input{tables/batch-size-plus-probability-cache-hits}
+
+\section{Additional Figures}
+\label{app:additional-figures}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/warm-latency-cdf-zoomed.pdf}
+    \caption{Zoomed tail CDF of warm workload end-to-end latency for full CODoH (C5) by batch size with constant insertion budget ($p = 1/B$, five trials pooled), illustrating the $B=256$ curve crossing the 95th percentile on the cache-miss branch.}
+    \label{fig:warm-latency-cdf-zoomed}
+\end{figure}
 
 \end{document}
